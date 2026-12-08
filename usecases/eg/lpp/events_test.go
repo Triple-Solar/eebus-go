@@ -192,3 +192,37 @@ func (s *EgLPPSuite) Test_configurationDataUpdate() {
 	s.sut.configurationDataUpdate(payload)
 	assert.True(s.T(), s.eventCalled)
 }
+
+// the nominal max characteristic does not have to be on electrical connection 0,
+// e.g. a CS adding MPC before LPP puts it on electrical connection 1
+func (s *EgLPPSuite) Test_electricalConnectionCharacteristicDataUpdate() {
+	payload := spineapi.EventPayload{
+		Ski:    remoteSki,
+		Device: s.remoteDevice,
+		Entity: s.monitoredEntity,
+	}
+	s.sut.electricalConnectionCharacteristicDataUpdate(payload)
+	assert.False(s.T(), s.eventCalled)
+
+	charData := &model.ElectricalConnectionCharacteristicListDataType{
+		ElectricalConnectionCharacteristicData: []model.ElectricalConnectionCharacteristicDataType{
+			{
+				ElectricalConnectionId: util.Ptr(model.ElectricalConnectionIdType(1)),
+				ParameterId:            util.Ptr(model.ElectricalConnectionParameterIdType(0)),
+				CharacteristicId:       util.Ptr(model.ElectricalConnectionCharacteristicIdType(0)),
+				CharacteristicContext:  util.Ptr(model.ElectricalConnectionCharacteristicContextTypeEntity),
+				CharacteristicType:     util.Ptr(model.ElectricalConnectionCharacteristicTypeTypePowerProductionNominalMax),
+				Value:                  model.NewScaledNumberType(8000),
+			},
+		},
+	}
+
+	rFeature := s.remoteDevice.FeatureByEntityTypeAndRole(s.monitoredEntity, model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer)
+	_, fErr := rFeature.UpdateData(true, model.FunctionTypeElectricalConnectionCharacteristicListData, charData, nil, nil)
+	assert.Nil(s.T(), fErr)
+
+	payload.Data = charData
+	s.sut.electricalConnectionCharacteristicDataUpdate(payload)
+	assert.True(s.T(), s.eventCalled)
+	assert.Equal(s.T(), DataUpdatePowerProductionNominalMax, s.lastEvent)
+}

@@ -36,14 +36,17 @@ type EgLPPSuite struct {
 	monitoredEntity  spineapi.EntityRemoteInterface
 
 	eventCalled bool
+	lastEvent   api.EventType
 }
 
 func (s *EgLPPSuite) Event(ski string, device spineapi.DeviceRemoteInterface, entity spineapi.EntityRemoteInterface, event api.EventType) {
 	s.eventCalled = true
+	s.lastEvent = event
 }
 
 func (s *EgLPPSuite) BeforeTest(suiteName, testName string) {
 	s.eventCalled = false
+	s.lastEvent = ""
 	cert, _ := cert.CreateCertificate("test", "test", "DE", "test")
 	configuration, _ := api.NewConfiguration(
 		"test", "test", "test", "test",
