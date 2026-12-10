@@ -177,6 +177,9 @@ func (s *CsLPPSuite) Test_ContractualProductionNominalMax() {
 // the nominal max characteristic does not have to be on electrical connection 0,
 // e.g. a CS adding MPC before LPP puts it on electrical connection 1
 func (s *CsLPPSuite) Test_ContractualProductionNominalMax_ExistingElectricalConnection() {
+	// BeforeTest already called AddFeatures on the CEM entity, which put the
+	// characteristic on electrical connection 0 as none existed yet. Use a new
+	// entity so the electrical connection exists before AddFeatures is called.
 	localDevice := s.service.LocalDevice()
 	localEntity := spine.NewEntityLocal(localDevice, model.EntityTypeTypeHeatPumpAppliance, spine.NewAddressEntityType([]uint{2}), time.Second*4)
 	localDevice.AddEntity(localEntity)
