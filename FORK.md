@@ -76,7 +76,14 @@ fork-only line is something we have to carry through each upstream sync.
         git fetch upstream
         git push origin upstream/dev:dev upstream/main:main
 
-2. Open a PR `dev` → `triplesolar` and merge it with a merge commit.
+2. If upstream published a new release tag, copy it to the fork (**Sync fork** doesn't sync
+   tags). Our tag names are derived from upstream's release tags, see
+   [Releasing](#releasing-for-our-app):
+
+        git fetch upstream --tags
+        git push origin vX.Y.Z
+
+3. Open a PR `dev` → `triplesolar` and merge it with a merge commit.
 
 To see what we still carry on top of upstream, compare content, not commits:
 
@@ -95,11 +102,83 @@ For a one-line-per-PR history of `triplesolar`:
 
     git log --first-parent --oneline origin/triplesolar
 
+### 4. When upstream merges some of our patches
+
+Say we carry patches 1–5 and upstream merges 2 and 3. Nothing changes for 1, 4 and 5.
+
+1. Sync as above. Upstream's squash of 2 and 3 has the same final content as our merged
+   commits, so the sync merges cleanly. A conflict means upstream merged something
+   different from our copy (a maintainer tweaked it, or we never merged the last review
+   round into `triplesolar`). **Resolve it in favour of upstream's version**: that's what
+   we carry from now on. If upstream solved it differently and we still need more, make
+   that a new patch.
+2. Check the content diff above: it should now show only 1, 4, 5 and fork-only changes.
+   Our original commits for 2 and 3 stay in the history next to upstream's squash; that's
+   expected.
+3. Delete `fix/2` and `fix/3`. Their upstream PRs are merged, so this closes nothing.
+4. Leave `fix/1`, `fix/4` and `fix/5` alone unless upstream needs them updated. If one now
+   conflicts with upstream, merge `upstream/dev` into it (or rebase, after `triplesolar` is
+   synced). Merge it into `triplesolar` again only if its content changed.
+
+If upstream rejects a patch we still need, it stays in `triplesolar`. If it's really
+fork-only, rename it to `ts/*` so it's clearly permanent.
+
 ## Releasing for our app
 
-Tag `triplesolar` with versions that can't collide with upstream's tags:
+### Tag names
 
-    v<next-upstream-patch>-ts.<n>     e.g. v0.8.1-ts.1
+Tag `triplesolar` as `v<X.Y.Z+1>-ts.<n>`, where `vX.Y.Z` is the latest upstream release
+contained in `triplesolar`, and `<n>` counts **our** releases on that base:
+
+| Situation                                                       | Tag            |
+|-----------------------------------------------------------------|----------------|
+| First fork release on top of upstream `v0.8.0`                  | `v0.8.1-ts.1`  |
+| Next fork release, base still `v0.8.0`                          | `v0.8.1-ts.2`  |
+| Synced unreleased upstream `dev` commits, base still `v0.8.0`   | `v0.8.1-ts.3`  |
+| Synced upstream release `v0.8.1`, still carrying patches        | `v0.8.2-ts.1`  |
+| Upstream's next release was `v0.9.0` instead                    | `v0.9.1-ts.1`  |
+
+Why: semver sorts a pre-release below its release, so
+
+    v0.8.0 < v0.8.1-ts.1 < v0.8.1-ts.2 < v0.8.1
+
+Our tags rank above the upstream release they're built on, and upstream's next release
+outranks them, so if the app ever drops the `replace`, Go picks upstream's release. Never
+use `v0.8.0-ts.<n>`: it sorts *below* `v0.8.0`.
+
+Things the name does **not** tell you:
+
+- **How many patches it carries.** `<n>` counts releases, not patches. `v0.8.2-ts.1` can
+  carry 33 patches, including ones carried since `v0.8.1-ts.1`. `<n>` restarts at 1 only
+  because the upstream base moved.
+- **Which upstream commits it contains.** `triplesolar` follows upstream `dev`, so a tag
+  can contain unreleased upstream commits. The base only moves when upstream tags a
+  release.
+
+The tag message and the diff tell you what's inside:
+
+    git diff --stat v0.8.1...v0.8.2-ts.1           # what we carry on top of upstream v0.8.1
+    git diff --stat v0.8.1-ts.3 v0.8.2-ts.1        # everything that changed between two of ours
+
+### Cutting a release
+
+Only tag a `triplesolar` commit whose CI passed. Find the base, then create an annotated
+tag that records what we carry:
+
+    git fetch origin upstream --tags
+    git describe --tags --abbrev=0 --exclude='*-*' origin/triplesolar   # e.g. v0.8.0 → v0.8.1-ts.<n>
+    git tag --list 'v0.8.1-ts.*'                                        # highest <n> so far
+    git tag -a v0.8.1-ts.1 origin/triplesolar \
+      -m "$(git diff --stat upstream/dev...origin/triplesolar)"
+    git push origin v0.8.1-ts.1
+
+`git describe` finds the latest upstream release because upstream tags releases on commits
+in `dev`'s history; `--exclude='*-*'` skips our own `-ts` tags and upstream pre-releases.
+It needs upstream's release tags, which is why the sync step copies them to the fork. The
+generated message lists changed files; replace it with the upstream PR numbers if that's
+more useful.
+
+### Using a release
 
 In the app's `go.mod`:
 
