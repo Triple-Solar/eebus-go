@@ -78,11 +78,22 @@ fork-only line is something we have to carry through each upstream sync.
 
 2. Open a PR `dev` → `triplesolar` and merge it with a merge commit.
 
-To see what we still carry on top of upstream:
+To see what we still carry on top of upstream, compare content, not commits:
 
-    git log --oneline upstream/dev..origin/triplesolar
+    git fetch upstream origin
+    git diff --stat upstream/dev...origin/triplesolar
 
-Over time this list should shrink to our fork-only commits as upstream merges our PRs.
+The three dots diff against the last upstream commit we synced, so upstream changes we
+haven't synced yet don't show up. Drop `--stat` for the full diff. Right after a sync, this
+should list only fork-only changes and patches whose upstream PRs are still open.
+
+Don't use `git log upstream/dev..origin/triplesolar` for this. Upstream squash-merges PRs,
+so our original commits never become part of upstream history and stay in that list even
+after upstream merged them.
+
+For a one-line-per-PR history of `triplesolar`:
+
+    git log --first-parent --oneline origin/triplesolar
 
 ## Releasing for our app
 
@@ -114,6 +125,9 @@ If this repo is ever made private, consumers need `GOPRIVATE=github.com/Triple-S
 
 ### Other settings
 - Default branch: `triplesolar`.
+- Merge methods: merge commits only; squash and rebase merging are **off** repo-wide (a
+  backstop for the `triplesolar` ruleset). Merge commits use the PR title and description
+  as their message, so `git log --first-parent` reads like a squash history.
 - Auto-delete head branches: **off**, because of the upstream PR note above.
 - Actions: enabled. CI (`.github/workflows/default.yml`) runs on pushes to `dev`, `main`
   and `triplesolar`, and on all PRs.
