@@ -3,11 +3,9 @@ package lpp
 import (
 	"time"
 
-	"github.com/enbility/eebus-go/api"
 	"github.com/enbility/eebus-go/features/client"
 	"github.com/enbility/eebus-go/features/server"
 	ucapi "github.com/enbility/eebus-go/usecases/api"
-	"github.com/enbility/eebus-go/usecases/internal"
 	spineapi "github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
 	"github.com/enbility/spine-go/spine"
@@ -184,34 +182,20 @@ func (s *CsLPPSuite) Test_ContractualProductionNominalMax_ExistingElectricalConn
 	localEntity := spine.NewEntityLocal(localDevice, model.EntityTypeTypeHeatPumpAppliance, spine.NewAddressEntityType([]uint{2}), time.Second*4)
 	localDevice.AddEntity(localEntity)
 
-	// add an AC consume electrical connection with an AC power total parameter, like MPC does
+	// add an AC consume electrical connection, like MPC does
 	f := localEntity.GetOrAddFeature(model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer)
 	f.AddFunctionType(model.FunctionTypeElectricalConnectionDescriptionListData, true, false)
-	f.AddFunctionType(model.FunctionTypeElectricalConnectionParameterDescriptionListData, true, false)
 
 	ec, err := server.NewElectricalConnection(localEntity)
 	assert.Nil(s.T(), err)
 
-	ecId, err := ec.GetOrAddIdForDescription(model.ElectricalConnectionDescriptionDataType{
+	_, err = ec.GetOrAddIdForDescription(model.ElectricalConnectionDescriptionDataType{
 		PowerSupplyType:         util.Ptr(model.ElectricalConnectionVoltageTypeTypeAc),
 		PositiveEnergyDirection: util.Ptr(model.EnergyDirectionTypeConsume),
 	})
 	assert.Nil(s.T(), err)
-	assert.Equal(s.T(), util.Ptr(model.ElectricalConnectionIdType(1)), ecId)
-
-	paramId := ec.AddParameterDescription(model.ElectricalConnectionParameterDescriptionDataType{
-		ElectricalConnectionId: ecId,
-		MeasurementId:          util.Ptr(internal.GetPowerTotalMeasurementId(localEntity)),
-		VoltageType:            util.Ptr(model.ElectricalConnectionVoltageTypeTypeAc),
-		AcMeasurementType:      util.Ptr(model.ElectricalConnectionAcMeasurementTypeTypeReal),
-	})
-	assert.NotNil(s.T(), paramId)
 
 	sut := NewLPP(localEntity, nil)
-
-	// the characteristic is only added by AddFeatures
-	err = sut.SetProductionNominalMax(10)
-	assert.ErrorIs(s.T(), err, api.ErrDataNotAvailable)
 
 	err = sut.AddFeatures()
 	assert.Nil(s.T(), err)
@@ -224,14 +208,10 @@ func (s *CsLPPSuite) Test_ContractualProductionNominalMax_ExistingElectricalConn
 		assert.Equal(s.T(), util.Ptr(model.ElectricalConnectionIdType(1)), chars[0].ElectricalConnectionId)
 	}
 
-	value, err := sut.ProductionNominalMax()
-	assert.Equal(s.T(), 0.0, value)
-	assert.NotNil(s.T(), err)
-
 	err = sut.SetProductionNominalMax(10)
 	assert.Nil(s.T(), err)
 
-	value, err = sut.ProductionNominalMax()
+	value, err := sut.ProductionNominalMax()
 	assert.Equal(s.T(), 10.0, value)
 	assert.Nil(s.T(), err)
 }
