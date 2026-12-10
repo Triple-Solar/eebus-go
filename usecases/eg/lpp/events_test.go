@@ -5,6 +5,7 @@ import (
 	"github.com/enbility/spine-go/model"
 	"github.com/enbility/spine-go/util"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func (s *EgLPPSuite) Test_Events() {
@@ -219,7 +220,7 @@ func (s *EgLPPSuite) Test_electricalConnectionCharacteristicDataUpdate() {
 
 	rFeature := s.remoteDevice.FeatureByEntityTypeAndRole(s.monitoredEntity, model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer)
 	_, fErr := rFeature.UpdateData(true, model.FunctionTypeElectricalConnectionCharacteristicListData, charData, nil, nil)
-	assert.Nil(s.T(), fErr)
+	require.Nil(s.T(), fErr)
 
 	payload.Data = charData
 	s.sut.electricalConnectionCharacteristicDataUpdate(payload)

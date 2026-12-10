@@ -11,6 +11,7 @@ import (
 	"github.com/enbility/spine-go/spine"
 	"github.com/enbility/spine-go/util"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func (s *CsLPCSuite) Test_ConsumptionLimit() {
@@ -188,33 +189,32 @@ func (s *CsLPCSuite) Test_ConsumptionNominalMax_ExistingElectricalConnection() {
 	f.AddFunctionType(model.FunctionTypeElectricalConnectionDescriptionListData, true, false)
 
 	ec, err := server.NewElectricalConnection(localEntity)
-	assert.Nil(s.T(), err)
+	require.NoError(s.T(), err)
 
 	_, err = ec.GetOrAddIdForDescription(model.ElectricalConnectionDescriptionDataType{
 		PowerSupplyType:         util.Ptr(model.ElectricalConnectionVoltageTypeTypeAc),
 		PositiveEnergyDirection: util.Ptr(model.EnergyDirectionTypeConsume),
 	})
-	assert.Nil(s.T(), err)
+	require.NoError(s.T(), err)
 
 	sut := NewLPC(localEntity, nil)
 
 	err = sut.AddFeatures()
-	assert.Nil(s.T(), err)
+	require.NoError(s.T(), err)
 
 	chars, err := ec.GetCharacteristicsForFilter(model.ElectricalConnectionCharacteristicDataType{
 		CharacteristicType: util.Ptr(sut.characteristicType()),
 	})
-	assert.Nil(s.T(), err)
-	if assert.Equal(s.T(), 1, len(chars)) {
-		assert.Equal(s.T(), util.Ptr(model.ElectricalConnectionIdType(1)), chars[0].ElectricalConnectionId)
-	}
+	require.NoError(s.T(), err)
+	require.Equal(s.T(), 1, len(chars))
+	require.Equal(s.T(), util.Ptr(model.ElectricalConnectionIdType(1)), chars[0].ElectricalConnectionId)
 
 	err = sut.SetConsumptionNominalMax(10)
-	assert.Nil(s.T(), err)
+	assert.NoError(s.T(), err)
 
 	value, err := sut.ConsumptionNominalMax()
 	assert.Equal(s.T(), 10.0, value)
-	assert.Nil(s.T(), err)
+	assert.NoError(s.T(), err)
 }
 
 func (s *CsLPCSuite) Test_PendingDeviceConfigurations() {
