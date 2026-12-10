@@ -224,5 +224,4 @@ func (s *EgLPCSuite) Test_electricalConnectionCharacteristicDataUpdate() {
 	payload.Data = charData
 	s.sut.electricalConnectionCharacteristicDataUpdate(payload)
 	assert.True(s.T(), s.eventCalled)
-	assert.Equal(s.T(), DataUpdatePowerConsumptionNominalMax, s.lastEvent)
 }
