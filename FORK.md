@@ -12,7 +12,7 @@ upstream or listed under [Fork-only changes we carry](#fork-only-changes-we-carr
 | Branch                  | Contents                                    | Rules                                        |
 |-------------------------|---------------------------------------------|----------------------------------------------|
 | `dev`, `main`           | Exact mirror of upstream                    | Fast-forward sync only                       |
-| `triplesolar` (default) | `upstream/dev` + our patches; the app uses this | PRs only, merge commits only             |
+| `triplesolar` (default) | `upstream/dev` + our patches; the app uses this | PRs only, merge commits only; one clean commit per PR |
 | `fix/*`, `feat/*`       | One change, based on `upstream/dev`         | Delete once upstream merged or rejected it   |
 | `ts/*`                  | Fork-only change, based on `triplesolar`    | Internal PR only; delete after merge         |
 
@@ -21,13 +21,20 @@ upstream or listed under [Fork-only changes we carry](#fork-only-changes-we-carr
     git fetch upstream
     git switch -c fix/short-description upstream/dev    # never from triplesolar
 
+Upstream merges PRs with a merge commit and keeps every commit of the PR, and so do we.
+Before opening the PRs, squash the branch to one commit (or a few self-contained ones), with
+a message that explains the change: `git rebase -i upstream/dev`. No WIP, `fixup!` or
+"Merge branch …" commits: they end up in both histories.
+
 Open two PRs from the branch:
 
-1. **Upstream:** `Triple-Solar:fix/...` → `enbility/eebus-go:dev`. Upstream squash-merges,
-   so the PR title and description become the commit there.
+1. **Upstream:** `Triple-Solar:fix/...` → `enbility/eebus-go:dev`.
 2. **Internal:** `fix/...` → `triplesolar`, merged with a merge commit.
 
-Review feedback: add new commits (don't rewrite already-merged ones) and open another
+Both then hold the same commits, so a sync after upstream merges has nothing left to merge.
+
+Review feedback before the internal PR is merged: amend and force-push the branch. After
+it is merged, don't rewrite the branch: add one self-contained commit and open another
 internal PR, so `triplesolar` matches what upstream will merge. Upstream maintainers can't
 push to org-fork branches, so we apply their feedback ourselves.
 
@@ -48,12 +55,14 @@ and only get the internal PR. Keep them minimal and add them to the list below.
 
 Conflicts mean upstream merged something different from our copy: take upstream's version.
 
-**When upstream merges some of our patches**, the sync is all it takes: their squash and our
-merged commits have the same content. Then delete those `fix/*` branches. Our original
-commits stay in the history; that's expected. **If upstream rejects one** we still need,
-delete its branch and add it to the list below.
+**When upstream merges some of our patches**, the sync is all it takes: their merge brings
+in the commits `triplesolar` already has. Then delete those `fix/*` branches. If upstream
+reworked a patch before merging, its commits differ from ours but the sync still resolves to
+upstream's version; our original commit stays in the history. **If upstream rejects one** we
+still need, delete its branch and add it to the list below.
 
-**What we still carry**, compared by content (commits don't work: upstream squashes):
+**What we still carry**, compared by content (commits don't work when upstream reworked a
+patch):
 
     git fetch --multiple upstream origin
     git diff --stat upstream/dev...origin/triplesolar
@@ -99,8 +108,10 @@ upstream PR. If this repo is ever made private, consumers need
 | `integration branch (triplesolar)` | `triplesolar` | Block deletion and force push; PR with 1 approval (stale dismissed), merge commits only; `Build` check | Repo admins: through a PR |
 | `immutable version tags`           | `v*` tags     | Block deletion, updates and force push                                | None                        |
 
-- Squash and rebase merging are off repo-wide. Merge commits use the PR title and
-  description, so `git log --first-parent` reads like a squash history.
+- Squash and rebase merging are off repo-wide: a squashed sync PR would cut `triplesolar`
+  off from upstream's history. Merge commits use the PR title and description, and each PR
+  brings one clean commit, so every PR is a merge commit plus one commit, like upstream.
+  `git log --first-parent` gives one line per PR.
 - Auto-delete head branches is off (it would close upstream PRs).
 
 ## CI notes
